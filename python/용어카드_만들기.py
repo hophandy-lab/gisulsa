@@ -35,7 +35,7 @@ import genanki
         "afmt": '{{FrontSide}}<hr id="answer"><div style="font-size:20px">{{뒷면}}</div>',
     }])
 
-덱 = genanki.Deck(2059400110, "건축전기기술사::140회 용어")
+덱 = genanki.Deck(2059400110, "건축전기기술사::141회 용어")
 for 앞, 뒤 in 카드목록:
     덱.add_note(genanki.Note(model=모델, fields=[앞, 뒤]))
 
