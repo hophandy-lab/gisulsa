@@ -1,147 +1,290 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>단락전자력 계산기</title>
+<title>기술사 계산기</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: 정밀 계측기 — 차분하고 정확
-   IDEA: 수배전반 계측 패널: 입력 노브 → 큰 디지털 판독값
-   PICTURE: 큰 결과 판독부(ip, F)와 a·l 변화에 따른 힘 눈금
+   IDEA: 수배전반 계측 패널: 선택 스위치(탭) → 입력 노브 → 큰 디지털 판독값
+   PICTURE: 탭마다 검은 판독부에 핵심값을 크게
    COLOUR/TYPE: 알루미늄 #e9eaec, 검정, 주황 #ff4f00 포인터 / Geist + Noto Sans KR
-   LAYOUT: 상단 판독부, 아래 입력 2열, 그 아래 답안용 풀이 */
-:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#fff,#1d1f22);--ink:light-dark(#111,#eceef0);--sub:light-dark(#5b5f66,#9aa0a8);--line:light-dark(#d3d5d9,#2c2f34);--acc:#ff4f00}
+   LAYOUT: 제목+탭, 판독부, 입력 2열, 답안용 풀이 */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#fff,#1d1f22);--ink:light-dark(#111,#eceef0);--sub:light-dark(#5b5f66,#9aa0a8);--line:light-dark(#d3d5d9,#2c2f34);--acc:#ff4f00;--ok:light-dark(#0a7d3b,#4ade80);--ng:light-dark(#c8102e,#ff6b6b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR","Geist",system-ui,sans-serif;overflow-x:clip}
-.band{padding:clamp(20px,4vw,48px) max(5vw,16px);max-width:1240px;margin:0 auto}
+.band{padding:clamp(18px,3.5vw,40px) max(5vw,16px);max-width:1240px;margin:0 auto}
 .num{font-family:"Geist","Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 
 <style>
-h1{font-size:clamp(26px,4vw,40px);line-height:1.1;margin:0 0 4px;font-weight:700;text-wrap:balance}
-.lead{color:var(--sub);margin:0 0 20px;font-size:15px}
+h1{font-size:clamp(26px,4vw,40px);line-height:1.1;margin:0 0 14px;font-weight:700}
+.tabs{display:flex;flex-wrap:wrap;gap:8px}
+.tabs a{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--ink);text-decoration:none;font-weight:500}
+.tabs a[aria-current=page]{background:#111;color:#fff;border-color:#111;box-shadow:inset 0 -3px 0 var(--acc)}
+.lead{color:var(--sub);margin:12px 0 0;font-size:15px}
 .read{background:#111;color:#f3f3f3;border-radius:14px;padding:clamp(18px,3vw,28px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
 .read .k{font-size:13px;color:#9aa0a8}
-.read .v{font-size:clamp(26px,4.2vw,46px);font-weight:500;line-height:1.1}
+.read .v{font-size:clamp(24px,4vw,44px);font-weight:500;line-height:1.1}
 .read .u{font-size:15px;color:#9aa0a8;margin-left:4px}
 .read .main .v{color:var(--acc)}
-.read .s{font-size:13px;color:#9aa0a8}
+.read .s{font-size:13px;color:#9aa0a8;white-space:normal}
+.read .okv{color:#4ade80}.read .ngv{color:#ff6b6b}
 .scale{grid-column:1/-1;border-top:1px solid #333;padding-top:14px}
 .bar{position:relative;height:10px;background:#2a2c30;border-radius:5px;margin:8px 0 4px}
 .bar i{position:absolute;inset:0 auto 0 0;background:var(--acc);border-radius:5px;transition:width .35s}
+.bar b{position:absolute;top:-4px;bottom:-4px;width:2px;background:#fff}
 .ticks{display:flex;justify-content:space-between;font-size:13px;color:#9aa0a8}
 @media(max-width:760px){.read{grid-template-columns:repeat(2,minmax(0,1fr))}}
-</style>
-<section class="band">
-<h1>단락전류 · 단락전자력 계산기</h1>
-<p class="lead">IEC 60909 (3상 최대 단락) · IEC 60865 (3상 중앙상 전자력) — 숫자를 바꾸면 바로 다시 계산됩니다.</p>
-<div class="read">
- <div><div class="k">저압측 Ik″</div><div class="v num" id="rIk">–</div><div class="s num" id="rIkHv"></div></div>
- <div class="main"><div class="k">첨두 단락전류 ip</div><div class="v num" id="rIp">–</div><div class="s num" id="rK"></div></div>
- <div class="main"><div class="k">단락전자력 F</div><div class="v num" id="rF">–</div><div class="s num" id="rKgf"></div></div>
- <div><div class="k">단위길이당 힘</div><div class="v num" id="rFl">–</div><div class="s">F / l</div></div>
- <div class="scale"><div class="k">지지점 간격·상간거리 그대로, ip만 기준 대비 — 힘은 ip²에 비례</div>
-  <div class="bar"><i id="bar" style="width:0"></i></div>
-  <div class="ticks num"><span>0 N</span><span id="tMid"></span><span id="tMax"></span></div></div>
-</div>
-</section>
-
-<style>
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin-top:18px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
 .card h2{font-size:17px;margin:0 0 12px}
-.f{display:grid;grid-template-columns:minmax(0,1fr) 130px;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
+.f{display:grid;grid-template-columns:minmax(0,1fr) 150px;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--line)}
 .f:last-child{border:0}
 .f label{font-size:15px}.f small{display:block;color:var(--sub);font-size:13px}
 input,select{font:500 16px "Geist","Noto Sans KR",sans-serif;width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);text-align:right}
-input:focus,select:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-.pre{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+input:focus,select:focus,button:focus-visible,.tabs a:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.pre{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.pre span{align-self:center;color:var(--sub);font-size:14px}
 button{font:500 15px "Noto Sans KR",sans-serif;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer}
 button:hover{border-color:var(--acc)}
 @media(max-width:700px){.grid{grid-template-columns:minmax(0,1fr)}}
-</style>
-<section class="band" style="padding-top:0">
-<div class="pre"><span style="align-self:center;color:var(--sub);font-size:14px">변압기 예시:</span>
- <button data-p="0.5,5">500kVA %Z 5</button><button data-p="1,6">1,000kVA %Z 6</button><button data-p="1.5,6">1,500kVA %Z 6</button><button data-p="2,7">2,000kVA %Z 7</button><button id="reset">처음 값으로</button></div>
-<div class="grid">
- <div class="card"><h2>전원 · 변압기</h2>
-  <div class="f"><label>계통 단락용량<small>Sk″ [MVA]</small></label><input id="Sk" type="number" step="any" value="500"></div>
-  <div class="f"><label>계통 R/X</label><input id="rx" type="number" step="any" value="0.1"></div>
-  <div class="f"><label>1차 전압<small>[kV]</small></label><input id="U1" type="number" step="any" value="22.9"></div>
-  <div class="f"><label>2차 전압<small>[kV]</small></label><input id="U2" type="number" step="any" value="0.38"></div>
-  <div class="f"><label>변압기 용량<small>Sn [MVA]</small></label><input id="Sn" type="number" step="any" value="1"></div>
-  <div class="f"><label>%Z<small>임피던스 전압</small></label><input id="uk" type="number" step="any" value="6"></div>
-  <div class="f"><label>%R<small>동손 / 정격용량 × 100</small></label><input id="ur" type="number" step="any" value="1"></div>
- </div>
- <div class="card"><h2>부스바 · 계산 조건</h2>
-  <div class="f"><label>상간 중심거리 a<small>[m]</small></label><input id="a" type="number" step="any" value="0.1"></div>
-  <div class="f"><label>지지점 간격 l<small>[m]</small></label><input id="l" type="number" step="any" value="1"></div>
-  <div class="f"><label>전압계수 c<small>IEC 60909 최대</small></label><select id="c"><option value="1.1" selected>1.10</option><option value="1.05">1.05 (저압 ±6%)</option><option value="1.0">1.00</option></select></div>
-  <div class="f"><label>변압기 보정계수 KT<small>IEC 60909-0 6.3.3</small></label><select id="kt"><option value="1" selected>적용</option><option value="0">미적용</option></select></div>
- </div>
-</div>
-</section>
-
-<style>
-.sol{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px 22px}
+.sol{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin-top:18px}
 .sol h2{font-size:20px;margin:0 0 6px}
 .sol ol{margin:0;padding-left:1.3em}.sol li{margin:10px 0}
 .sol .eq{display:block;font-family:"Geist","Noto Sans KR",sans-serif;font-variant-numeric:tabular-nums;color:var(--sub);overflow-wrap:anywhere;font-size:15px}
 .sol b{color:var(--ink)}
+.sol ul{margin:6px 0 0;padding-left:1.2em;color:var(--sub);font-size:15px}
 .note{font-size:13px;color:var(--sub);margin-top:14px}
+.tab[hidden]{display:none}
 </style>
-<section class="band" style="padding-top:0">
-<div class="sol"><h2>풀이 과정 (답안 작성용)</h2><ol id="steps"></ol>
-<p class="note">※ 계산은 무한모선이 아닌 계통 단락용량을 반영하며, 케이블 임피던스는 무시(부스바 직하 단락)한 최대값입니다. 결과는 pandapower(IEC 60909) 계산과 일치하도록 검증했습니다.</p></div>
+<header class="band" style="padding-bottom:0">
+<h1>건축전기 기술사 계산기</h1>
+<nav class="tabs" aria-label="계산 종류">
+ <a href="#short" data-t="short">단락전자력</a>
+ <a href="#charge" data-t="charge">충전전류</a>
+ <a href="#vdrop" data-t="vdrop">전압강하 · 도체 단면적</a>
+</nav>
+<p class="lead" id="lead"></p>
+</header>
+
+<!-- ============ 단락전자력 ============ -->
+<section class="tab band" id="t-short">
+<div class="read">
+ <div><div class="k">저압측 Ik″</div><div class="v num" id="sIk">–</div><div class="s num" id="sIkHv"></div></div>
+ <div class="main"><div class="k">첨두 단락전류 ip</div><div class="v num" id="sIp">–</div><div class="s num" id="sK"></div></div>
+ <div class="main"><div class="k">단락전자력 F</div><div class="v num" id="sF">–</div><div class="s num" id="sKgf"></div></div>
+ <div><div class="k">단위길이당 힘</div><div class="v num" id="sFl">–</div><div class="s">F / l</div></div>
+ <div class="scale"><div class="k">처음 값 대비 힘의 크기 — F는 ip²에 비례, a에 반비례</div>
+  <div class="bar"><i id="sBar" style="width:0"></i></div>
+  <div class="ticks num"><span>0 N</span><span id="sMid"></span><span id="sMax"></span></div></div>
+</div>
+<div class="pre"><span>변압기 예시:</span>
+ <button data-sp="0.5,5">500kVA %Z 5</button><button data-sp="1,6">1,000kVA %Z 6</button><button data-sp="1.5,6">1,500kVA %Z 6</button><button data-sp="2,7">2,000kVA %Z 7</button></div>
+<div class="grid">
+ <div class="card"><h2>전원 · 변압기</h2>
+  <div class="f"><label>계통 단락용량<small>Sk″ [MVA]</small></label><input id="s_Sk" type="number" step="any" value="500"></div>
+  <div class="f"><label>계통 R/X</label><input id="s_rx" type="number" step="any" value="0.1"></div>
+  <div class="f"><label>1차 전압<small>[kV]</small></label><input id="s_U1" type="number" step="any" value="22.9"></div>
+  <div class="f"><label>2차 전압<small>[kV]</small></label><input id="s_U2" type="number" step="any" value="0.38"></div>
+  <div class="f"><label>변압기 용량<small>Sn [MVA]</small></label><input id="s_Sn" type="number" step="any" value="1"></div>
+  <div class="f"><label>%Z<small>임피던스 전압</small></label><input id="s_uk" type="number" step="any" value="6"></div>
+  <div class="f"><label>%R<small>동손 / 정격용량 × 100</small></label><input id="s_ur" type="number" step="any" value="1"></div>
+ </div>
+ <div class="card"><h2>부스바 · 계산 조건</h2>
+  <div class="f"><label>상간 중심거리 a<small>[m]</small></label><input id="s_a" type="number" step="any" value="0.1"></div>
+  <div class="f"><label>지지점 간격 l<small>[m]</small></label><input id="s_l" type="number" step="any" value="1"></div>
+  <div class="f"><label>전압계수 c<small>IEC 60909 최대</small></label><select id="s_c"><option value="1.1" selected>1.10</option><option value="1.05">1.05 (저압 ±6%)</option><option value="1.0">1.00</option></select></div>
+  <div class="f"><label>변압기 보정계수 KT<small>IEC 60909-0</small></label><select id="s_kt"><option value="1" selected>적용</option><option value="0">미적용</option></select></div>
+ </div>
+</div>
+<div class="sol"><h2>풀이 과정 (답안 작성용)</h2><ol id="sSteps"></ol>
+<p class="note">※ 케이블 임피던스를 무시한 부스바 직하 3상 단락 최대값. pandapower(IEC 60909) 계산과 일치하도록 검증했습니다.</p></div>
+</section>
+
+<!-- ============ 충전전류 ============ -->
+<section class="tab band" id="t-charge" hidden>
+<div class="read">
+ <div><div class="k">정전용량 C</div><div class="v num" id="cC">–</div><div class="s" id="cCs"></div></div>
+ <div class="main"><div class="k">충전전류 Ic (1상)</div><div class="v num" id="cIc">–</div><div class="s num" id="cIck"></div></div>
+ <div class="main"><div class="k">3상 충전용량 Qc</div><div class="v num" id="cQ">–</div><div class="s">진상 무효전력</div></div>
+ <div><div class="k">상전압 E</div><div class="v num" id="cE">–</div><div class="s">E = V / √3</div></div>
+ <div class="scale"><div class="k">길이에 따른 충전전류 — Ic는 길이 l에 정비례</div>
+  <div class="bar"><i id="cBar" style="width:0"></i></div>
+  <div class="ticks num"><span>0 A</span><span id="cMid"></span><span id="cMax"></span></div></div>
+</div>
+<div class="pre"><span>절연체 예시:</span>
+ <button data-cp="2.3">XLPE εs 2.3</button><button data-cp="2.5">EPR εs 2.5~3</button><button data-cp="3.5">유입지 εs 3.5</button></div>
+<div class="grid">
+ <div class="card"><h2>계통 · 선로</h2>
+  <div class="f"><label>선간전압 V<small>[kV]</small></label><input id="c_V" type="number" step="any" value="22.9"></div>
+  <div class="f"><label>주파수 f<small>[Hz]</small></label><input id="c_f" type="number" step="any" value="60"></div>
+  <div class="f"><label>케이블 길이 l<small>[km]</small></label><input id="c_l" type="number" step="any" value="2"></div>
+  <div class="f"><label>정전용량 직접 입력<small>[μF/km] 제조사 값, 비우면 치수로 계산</small></label><input id="c_Cm" type="number" step="any" value="" placeholder="자동"></div>
+ </div>
+ <div class="card"><h2>케이블 치수 (단심 차폐 케이블)</h2>
+  <div class="f"><label>비유전율 εs<small>XLPE 2.3</small></label><input id="c_es" type="number" step="any" value="2.3"></div>
+  <div class="f"><label>도체 외경 d<small>[mm] 내부반도전층 포함</small></label><input id="c_d" type="number" step="any" value="21.5"></div>
+  <div class="f"><label>절연체 외경 D<small>[mm] 외부반도전층 안쪽</small></label><input id="c_D" type="number" step="any" value="37"></div>
+ </div>
+</div>
+<p class="note">치수 기본값은 계산 예시용입니다. 실제 값은 제조사 카탈로그의 정전용량(μF/km)을 직접 입력하세요.</p>
+<div class="sol"><h2>풀이 과정 (답안 작성용)</h2><ol id="cSteps"></ol>
+<h2 style="font-size:17px;margin-top:16px">답안에 함께 쓸 영향과 대책</h2>
+<ul>
+ <li><b>페란티 현상</b>: 무부하·경부하 시 진상전류로 수전단 전압 상승 → 분로리액터(ShR) 설치</li>
+ <li><b>차단기 진상소전류 차단</b>: 무부하 케이블 개방 시 재점호 과전압 → 진상소전류 차단 성능 확인(VCB·GCB)</li>
+ <li><b>지락보호</b>: 비접지·고저항 접지계통에서 지락전류 ≈ 3Ic → 영상전류 계전기 감도·선택성 검토</li>
+ <li><b>송전용량 감소</b>: 충전전류가 도체 허용전류를 점유 → 장거리 고전압 지중선은 보상 필요</li>
+</ul></div>
+</section>
+
+<!-- ============ 전압강하 ============ -->
+<section class="tab band" id="t-vdrop" hidden>
+<div class="read">
+ <div><div class="k">전압강하 e</div><div class="v num" id="vE">–</div><div class="s num" id="vEs"></div></div>
+ <div class="main"><div class="k">전압강하율</div><div class="v num" id="vP">–</div><div class="s" id="vJudge"></div></div>
+ <div><div class="k">KEC 허용값</div><div class="v num" id="vA">–</div><div class="s" id="vAs"></div></div>
+ <div class="main"><div class="k">허용 만족 최소 단면적</div><div class="v num" id="vMin">–</div><div class="s num" id="vMinS"></div></div>
+ <div class="scale"><div class="k">허용값 대비 사용량 — 흰 선이 KEC 허용 한계</div>
+  <div class="bar"><i id="vBar" style="width:0"></i><b id="vLim" style="left:80%"></b></div>
+  <div class="ticks num"><span>0 %</span><span id="vMid"></span><span id="vMax"></span></div></div>
+</div>
+<div class="pre"><span>예시:</span>
+ <button data-vp="4,220,150,120,70">3상4선 간선 150A·120m</button><button data-vp="3,380,300,80,150">3상3선 동력 300A·80m</button><button data-vp="1,220,30,50,6">단상2선 분기 30A·50m</button></div>
+<div class="grid">
+ <div class="card"><h2>배전 방식 · 부하</h2>
+  <div class="f"><label>배전 방식<small>계수 K</small></label><select id="v_K"><option value="1">단상 2선 (35.6)</option><option value="3">3상 3선 (30.8)</option><option value="4" selected>단상 3선 · 3상 4선 (17.8)</option></select></div>
+  <div class="f"><label>기준 전압<small id="v_Vh">[V] 3상4선은 대지간(상)전압</small></label><input id="v_V" type="number" step="any" value="220"></div>
+  <div class="f"><label>부하전류 I<small>[A]</small></label><input id="v_I" type="number" step="any" value="150"></div>
+  <div class="f"><label>선로 길이 L<small>[m] 편도</small></label><input id="v_L" type="number" step="any" value="120"></div>
+  <div class="f"><label>도체 단면적 A<small>[mm²] 동선</small></label><select id="v_A"></select></div>
+ </div>
+ <div class="card"><h2>KEC 232.3.9 허용 전압강하</h2>
+  <div class="f"><label>수전 방식</label><select id="v_src"><option value="A" selected>A: 저압으로 수전</option><option value="B">B: 고압 이상 수전 (자가 변압기)</option></select></div>
+  <div class="f"><label>설비 용도</label><select id="v_use"><option value="L">조명</option><option value="O" selected>기타</option></select></div>
+  <div class="f"><label>100m 초과 가산<small>초과 1m당 0.005%, 최대 0.5%</small></label><select id="v_add"><option value="1" selected>적용</option><option value="0">미적용</option></select></div>
+ </div>
+</div>
+<div class="sol"><h2>풀이 과정 (답안 작성용)</h2><ol id="vSteps"></ol>
+<p class="note">※ 간이식은 동선(도전율 97%)·역률 1·리액턴스 무시 조건입니다. 굵은 간선(대략 150mm² 이상)이나 역률이 낮은 동력부하는 e = K′·I·L(R cosθ + X sinθ) 정밀식으로 검토하세요. 최종 단면적은 허용전류·보호협조·단락 열적강도도 함께 만족해야 합니다.</p></div>
 </section>
 
 <script>
 {
 const $=id=>document.getElementById(id);
-const ids=["Sk","rx","U1","U2","Sn","uk","ur","a","l","c","kt"];
-const D={};ids.forEach(i=>D[i]=$(i).value);
 const fx=(x,d=2)=>Number(x).toLocaleString("ko-KR",{minimumFractionDigits:d,maximumFractionDigits:d});
-let base=null;
-function calc(){
- const v={};ids.forEach(i=>v[i]=parseFloat($(i).value));
- if(ids.some(i=>!(v[i]>=0))||!v.Sk||!v.Sn||!v.uk||!v.a){return}
+const val=id=>parseFloat($(id).value);
+const SIZES=[1.5,2.5,4,6,10,16,25,35,50,70,95,120,150,185,240,300,400,500,630];
+$("v_A").innerHTML=SIZES.map(s=>`<option value="${s}"${s===70?" selected":""}>${s}</option>`).join("");
+const leads={short:"IEC 60909 (3상 최대 단락) · IEC 60865 (3상 중앙상 전자력) — 숫자를 바꾸면 바로 다시 계산됩니다.",
+ charge:"지중케이블 충전전류 Ic = 2πf·C·E·l — 케이블 치수 또는 제조사 정전용량으로 계산합니다.",
+ vdrop:"KEC 간이식 e = K·L·I / (1000·A) — 허용값 판정과 최소 단면적까지 한 번에 확인합니다."};
+const inputs=[...document.querySelectorAll("input[id],select[id]")];
+const D=Object.fromEntries(inputs.map(e=>[e.id,e.value]));
+
+/* ---------- 단락 ---------- */
+let sBase=null;
+function calcShort(){
+ const v={};["Sk","rx","U1","U2","Sn","uk","ur","a","l","c","kt"].forEach(k=>v[k]=val("s_"+k));
+ if(!(v.Sk>0&&v.Sn>0&&v.uk>0&&v.a>0&&v.U2>0&&v.U1>0))return;
  const c=v.c,Un=v.U2,Zb=Un*Un/v.Sn;
  const Zq=c*Un*Un/v.Sk,Xq=Zq/Math.sqrt(1+v.rx*v.rx),Rq=v.rx*Xq;
  const ZT=v.uk/100*Zb,RT=v.ur/100*Zb,XT=Math.sqrt(Math.max(ZT*ZT-RT*RT,0));
  const xT=XT/Zb,KT=v.kt?0.95*c/(1+0.6*xT):1;
  const R=Rq+KT*RT,X=Xq+KT*XT,Z=Math.hypot(R,X);
- const Ik=c*Un/(Math.sqrt(3)*Z);                       // kA
- const k=1.02+0.98*Math.exp(-3*R/X), ip=k*Math.SQRT2*Ik; // kA
+ const Ik=c*Un/(Math.sqrt(3)*Z),k=1.02+0.98*Math.exp(-3*R/X),ip=k*Math.SQRT2*Ik;
  const ZqH=c*v.U1*v.U1/v.Sk,IkH=c*v.U1/(Math.sqrt(3)*ZqH),kH=1.02+0.98*Math.exp(-3*v.rx),ipH=kH*Math.SQRT2*IkH;
  const ipA=ip*1000,F=2e-7*(Math.sqrt(3)/2)*ipA*ipA*v.l/v.a;
- $("rIk").innerHTML=fx(Ik)+'<span class="u">kA</span>';
- $("rIkHv").textContent=`고압측 Ik″ ${fx(IkH)} kA · ip ${fx(ipH)} kA`;
- $("rIp").innerHTML=fx(ip)+'<span class="u">kA</span>';
- $("rK").textContent=`κ = ${fx(k)}  (R/X = ${fx(R/X,3)})`;
- $("rF").innerHTML=fx(F,0)+'<span class="u">N</span>';
- $("rKgf").textContent=`≈ ${fx(F/9.80665,0)} kgf`;
- $("rFl").innerHTML=fx(F/v.l,0)+'<span class="u">N/m</span>';
- if(!base)base=F;
- const max=Math.max(base*2,F*1.1);
- $("bar").style.width=Math.min(F/max*100,100)+"%";
- $("tMid").textContent=fx(max/2,0)+" N";$("tMax").textContent=fx(max,0)+" N";
- const st=[
+ $("sIk").innerHTML=fx(Ik)+'<span class="u">kA</span>';
+ $("sIkHv").textContent=`고압측 Ik″ ${fx(IkH)} kA · ip ${fx(ipH)} kA`;
+ $("sIp").innerHTML=fx(ip)+'<span class="u">kA</span>';
+ $("sK").textContent=`κ = ${fx(k)}  (R/X = ${fx(R/X,3)})`;
+ $("sF").innerHTML=fx(F,0)+'<span class="u">N</span>';
+ $("sKgf").textContent=`≈ ${fx(F/9.80665,0)} kgf`;
+ $("sFl").innerHTML=fx(F/v.l,0)+'<span class="u">N/m</span>';
+ if(!sBase)sBase=F;const mx=Math.max(sBase*2,F*1.1);
+ $("sBar").style.width=Math.min(F/mx*100,100)+"%";$("sMid").textContent=fx(mx/2,0)+" N";$("sMax").textContent=fx(mx,0)+" N";
+ steps("sSteps",[
   ["계통 임피던스 (2차 환산)",`Zq = c·Un²/Sk″ = ${c}×${Un}²/${v.Sk} = ${fx(Zq*1000,3)} mΩ  →  Rq = ${fx(Rq*1000,3)}, Xq = ${fx(Xq*1000,3)} mΩ`],
   ["변압기 임피던스",`ZT = %Z·Un²/Sn = ${v.uk}%×${Un}²/${v.Sn} = ${fx(ZT*1000,3)} mΩ  →  RT = ${fx(RT*1000,3)}, XT = ${fx(XT*1000,3)} mΩ`],
   ["변압기 보정계수",v.kt?`KT = 0.95·c/(1+0.6·xT) = 0.95×${c}/(1+0.6×${fx(xT,4)}) = ${fx(KT,4)}`:"KT 미적용 (=1)"],
   ["합성 임피던스",`R = ${fx(R*1000,3)} mΩ,  X = ${fx(X*1000,3)} mΩ,  Z = ${fx(Z*1000,3)} mΩ`],
   ["초기 대칭 단락전류",`Ik″ = c·Un/(√3·Z) = ${c}×${Un*1000}/(√3×${fx(Z*1000,3)}m) = <b>${fx(Ik)} kA</b>`],
   ["첨두 단락전류",`κ = 1.02+0.98·e^(−3R/X) = ${fx(k,3)},  ip = κ·√2·Ik″ = <b>${fx(ip)} kA</b>`],
-  ["단락전자력 (3상 중앙상)",`F = (μ0/2π)·(√3/2)·ip²·(l/a) = 2×10⁻⁷×0.866×(${fx(ipA,0)})²×${v.l}/${v.a} = <b>${fx(F,0)} N</b>`],
- ];
- $("steps").innerHTML=st.map(([t,e])=>`<li><b>${t}</b><span class="eq">${e}</span></li>`).join("");
- try{localStorage.setItem("scCalc",JSON.stringify(Object.fromEntries(ids.map(i=>[i,$(i).value]))))}catch(e){}
+  ["단락전자력 (3상 중앙상)",`F = (μ0/2π)·(√3/2)·ip²·(l/a) = 2×10⁻⁷×0.866×(${fx(ipA,0)})²×${v.l}/${v.a} = <b>${fx(F,0)} N</b>`]]);
 }
-try{const s=JSON.parse(localStorage.getItem("scCalc")||"null");if(s)ids.forEach(i=>{if(s[i]!=null)$(i).value=s[i]})}catch(e){}
-ids.forEach(i=>$(i).addEventListener("input",calc));
-document.querySelectorAll("[data-p]").forEach(b=>b.addEventListener("click",()=>{const[s,z]=b.dataset.p.split(",");$("Sn").value=s;$("uk").value=z;calc()}));
-$("reset").addEventListener("click",()=>{ids.forEach(i=>$(i).value=D[i]);base=null;calc()});
-calc();
+
+/* ---------- 충전전류 ---------- */
+let cBase=null;
+function calcCharge(){
+ const V=val("c_V"),f=val("c_f"),l=val("c_l"),es=val("c_es"),d=val("c_d"),Dm=val("c_D"),Cin=val("c_Cm");
+ if(!(V>0&&f>0&&l>0))return;
+ let C,how;
+ if(Cin>0){C=Cin;how="제조사 값 직접 입력"}
+ else{if(!(es>0&&d>0&&Dm>d))return;C=0.02413*es/Math.log10(Dm/d);how="치수로 계산"}
+ const E=V/Math.sqrt(3);                       // kV
+ const Ic=2*Math.PI*f*C*1e-6*E*1e3*l;          // A
+ const Q=3*E*Ic;                                // kVA (kV×A)
+ $("cC").innerHTML=fx(C,3)+'<span class="u">μF/km</span>';$("cCs").textContent=how;
+ $("cIc").innerHTML=fx(Ic)+'<span class="u">A</span>';$("cIck").textContent=`km당 ${fx(Ic/l)} A/km`;
+ $("cQ").innerHTML=fx(Q,1)+'<span class="u">kVA</span>';
+ $("cE").innerHTML=fx(E,2)+'<span class="u">kV</span>';
+ if(!cBase)cBase=Ic;const mx=Math.max(cBase*2,Ic*1.1);
+ $("cBar").style.width=Math.min(Ic/mx*100,100)+"%";$("cMid").textContent=fx(mx/2,1)+" A";$("cMax").textContent=fx(mx,1)+" A";
+ steps("cSteps",[
+  ["정전용량",Cin>0?`C = ${fx(C,3)} μF/km (제조사 값)`:`C = 0.02413·εs / log₁₀(D/d) = 0.02413×${es} / log₁₀(${Dm}/${d}) = <b>${fx(C,3)} μF/km</b>`],
+  ["상전압",`E = V/√3 = ${V}/√3 = ${fx(E,3)} kV`],
+  ["충전전류",`Ic = ωCEl = 2π×${f}×${fx(C,3)}×10⁻⁶×${fx(E*1000,0)}×${l} = <b>${fx(Ic)} A</b>`],
+  ["충전용량 (3상)",`Qc = 3·E·Ic = √3·V·Ic = 3×${fx(E,3)}×${fx(Ic)} = <b>${fx(Q,1)} kVA</b>`],
+  ["지락 시 참고",`비접지계 1선 지락전류 Ig ≈ 3·Ic = ${fx(3*Ic)} A`]]);
+}
+
+/* ---------- 전압강하 ---------- */
+const KV={1:35.6,3:30.8,4:17.8},KN={1:"단상 2선",3:"3상 3선",4:"단상 3선·3상 4선"};
+function calcVdrop(){
+ const t=$("v_K").value,K=KV[t],V=val("v_V"),I=val("v_I"),L=val("v_L"),A=val("v_A");
+ if(!(V>0&&I>0&&L>0&&A>0))return;
+ const e=K*L*I/(1000*A),p=e/V*100;
+ const base={A:{L:3,O:5},B:{L:6,O:8}}[$("v_src").value][$("v_use").value];
+ const add=$("v_add").value==="1"?Math.min(Math.max(L-100,0)*0.005,0.5):0;
+ const lim=base+add,ok=p<=lim;
+ const eAllow=V*lim/100,Areq=K*L*I/(1000*eAllow),Amin=SIZES.find(s=>s>=Areq);
+ $("vE").innerHTML=fx(e)+'<span class="u">V</span>';$("vEs").textContent=`K = ${K} (${KN[t]})`;
+ $("vP").innerHTML=fx(p)+'<span class="u">%</span>';
+ const j=$("vJudge");j.textContent=ok?"✔ 허용값 이내 — 적합":"✘ 허용값 초과 — 단면적 상향 필요";j.className="s "+(ok?"okv":"ngv");
+ $("vA").innerHTML=fx(lim)+'<span class="u">%</span>';$("vAs").textContent=`기본 ${base}%`+(add?` + 길이 가산 ${fx(add,3)}%`:"");
+ $("vMin").innerHTML=(Amin??"630 초과")+'<span class="u">mm²</span>';$("vMinS").textContent=`계산값 ${fx(Areq,1)} mm² 이상`;
+ const mx=Math.max(lim*1.25,p*1.1);
+ $("vBar").style.width=Math.min(p/mx*100,100)+"%";$("vBar").style.background=ok?"var(--acc)":"#ff6b6b";
+ $("vLim").style.left=(lim/mx*100)+"%";$("vMid").textContent=fx(mx/2,1)+" %";$("vMax").textContent=fx(mx,1)+" %";
+ steps("vSteps",[
+  ["전압강하 (간이식)",`e = K·L·I/(1000·A) = ${K}×${L}×${I}/(1000×${A}) = <b>${fx(e)} V</b>`],
+  ["전압강하율",`ε = e/V×100 = ${fx(e)}/${V}×100 = <b>${fx(p)} %</b>`],
+  ["KEC 허용값",`${$("v_src").value==="A"?"저압 수전":"고압 이상 수전"} · ${$("v_use").value==="L"?"조명":"기타"} ${base}%`+(add?` + (${L}−100)×0.005% = ${fx(lim,3)}%`:` = ${fx(lim)}%`)],
+  ["판정",`${fx(p)}% ${ok?"≤":">"} ${fx(lim)}%  →  <b>${ok?"적합":"부적합"}</b>`],
+  ["최소 단면적",`A ≥ K·L·I/(1000·e허용) = ${K}×${L}×${I}/(1000×${fx(eAllow,2)}) = ${fx(Areq,1)} mm²  →  <b>${Amin??"630 초과"} mm² 선정</b>`]]);
+}
+
+function steps(id,st){$(id).innerHTML=st.map(([t,e])=>`<li><b>${t}</b><span class="eq">${e}</span></li>`).join("")}
+function save(){try{localStorage.setItem("gisulsaCalc",JSON.stringify(Object.fromEntries(inputs.map(e=>[e.id,e.value]))))}catch(e){}}
+function all(){calcShort();calcCharge();calcVdrop();save()}
+
+try{const s=JSON.parse(localStorage.getItem("gisulsaCalc")||"null");if(s)inputs.forEach(e=>{if(s[e.id]!=null)e.value=s[e.id]})}catch(e){}
+inputs.forEach(e=>e.addEventListener("input",all));
+document.querySelectorAll("[data-sp]").forEach(b=>b.addEventListener("click",()=>{const[s,z]=b.dataset.sp.split(",");$("s_Sn").value=s;$("s_uk").value=z;all()}));
+document.querySelectorAll("[data-cp]").forEach(b=>b.addEventListener("click",()=>{$("c_es").value=b.dataset.cp;$("c_Cm").value="";all()}));
+document.querySelectorAll("[data-vp]").forEach(b=>b.addEventListener("click",()=>{const[k,v,i,l,a]=b.dataset.vp.split(",");$("v_K").value=k;$("v_V").value=v;$("v_I").value=i;$("v_L").value=l;$("v_A").value=a;all()}));
+$("v_K").addEventListener("change",()=>{const t=$("v_K").value;$("v_V").value=t==="4"?220:t==="3"?380:220;all()});
+
+function route(){
+ let t=(location.hash||"#short").slice(1);if(!leads[t])t="short";
+ document.querySelectorAll(".tab").forEach(s=>s.hidden=s.id!=="t-"+t);
+ document.querySelectorAll(".tabs a").forEach(a=>{if(a.dataset.t===t)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
+ $("lead").textContent=leads[t];
+}
+addEventListener("hashchange",route);
+route();all();
 }
 </script>
 </body></html>
