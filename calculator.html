@@ -56,7 +56,7 @@ button:hover{border-color:var(--acc)}
 .sol b{color:var(--ink)}
 .sol ul{margin:6px 0 0;padding-left:1.2em;color:var(--sub);font-size:15px}
 .note{font-size:13px;color:var(--sub);margin-top:14px}
-.tab[hidden]{display:none}
+.tab[hidden],.f[hidden]{display:none}
 </style>
 <header class="band" style="padding-bottom:0">
 <h1>건축전기 기술사 계산기</h1>
@@ -83,8 +83,12 @@ button:hover{border-color:var(--acc)}
  <button data-sp="0.5,5">500kVA %Z 5</button><button data-sp="1,6">1,000kVA %Z 6</button><button data-sp="1.5,6">1,500kVA %Z 6</button><button data-sp="2,7">2,000kVA %Z 7</button></div>
 <div class="grid">
  <div class="card"><h2>전원 · 변압기</h2>
-  <div class="f"><label>계통 단락용량<small>Sk″ [MVA]</small></label><input id="s_Sk" type="number" step="any" value="500"></div>
-  <div class="f"><label>계통 R/X</label><input id="s_rx" type="number" step="any" value="0.1"></div>
+  <div class="f"><label>전원측 입력 방식</label><select id="s_mode"><option value="k" selected>한전 %임피던스</option><option value="s">단락용량 Sk″</option></select></div>
+  <div class="f km"><label>한전 %R<small>정상분, 수전점까지</small></label><input id="s_pR" type="number" step="any" value="2"></div>
+  <div class="f km"><label>한전 %X<small>정상분, 수전점까지</small></label><input id="s_pX" type="number" step="any" value="20"></div>
+  <div class="f km"><label>%임피던스 기준용량<small>[MVA] 보통 100</small></label><input id="s_base" type="number" step="any" value="100"></div>
+  <div class="f sm"><label>계통 단락용량<small>Sk″ [MVA]</small></label><input id="s_Sk" type="number" step="any" value="500"></div>
+  <div class="f sm"><label>계통 R/X</label><input id="s_rx" type="number" step="any" value="0.1"></div>
   <div class="f"><label>1차 전압<small>[kV]</small></label><input id="s_U1" type="number" step="any" value="22.9"></div>
   <div class="f"><label>2차 전압<small>[kV]</small></label><input id="s_U2" type="number" step="any" value="0.38"></div>
   <div class="f"><label>변압기 용량<small>Sn [MVA]</small></label><input id="s_Sn" type="number" step="any" value="1"></div>
@@ -99,7 +103,7 @@ button:hover{border-color:var(--acc)}
  </div>
 </div>
 <div class="sol"><h2>풀이 과정 (답안 작성용)</h2><ol id="sSteps"></ol>
-<p class="note">※ 케이블 임피던스를 무시한 부스바 직하 3상 단락 최대값. pandapower(IEC 60909) 계산과 일치하도록 검증했습니다.</p></div>
+<p class="note">※ 한전 %임피던스는 수전점까지의 정상분 값(변전소 주변압기 + 배전선로)을 해당 기준용량으로 입력합니다. 표시된 %R·%X 기본값은 계산 예시용이며, 실제 값은 한전 임피던스맵(수전 협의 자료)에서 확인하세요. 케이블 임피던스를 무시한 부스바 직하 3상 단락 최대값이며, pandapower(IEC 60909) 계산과 일치하도록 검증했습니다.</p></div>
 </section>
 
 <!-- ============ 충전전류 ============ -->
@@ -186,10 +190,16 @@ const D=Object.fromEntries(inputs.map(e=>[e.id,e.value]));
 /* ---------- 단락 ---------- */
 let sBase=null;
 function calcShort(){
- const v={};["Sk","rx","U1","U2","Sn","uk","ur","a","l","c","kt"].forEach(k=>v[k]=val("s_"+k));
+ const v={};["Sk","rx","pR","pX","base","U1","U2","Sn","uk","ur","a","l","c","kt"].forEach(k=>v[k]=val("s_"+k));
+ const kep=$("s_mode").value==="k";
+ document.querySelectorAll("#t-short .km").forEach(e=>e.hidden=!kep);
+ document.querySelectorAll("#t-short .sm").forEach(e=>e.hidden=kep);
+ if(kep){if(!(v.pX>0&&v.pR>=0&&v.base>0))return;v.rx=v.pR/v.pX;v.Sk=v.c*v.base/(Math.hypot(v.pR,v.pX)/100)}
  if(!(v.Sk>0&&v.Sn>0&&v.uk>0&&v.a>0&&v.U2>0&&v.U1>0))return;
  const c=v.c,Un=v.U2,Zb=Un*Un/v.Sn;
- const Zq=c*Un*Un/v.Sk,Xq=Zq/Math.sqrt(1+v.rx*v.rx),Rq=v.rx*Xq;
+ let Zq,Xq,Rq;
+ if(kep){Rq=v.pR/100*Un*Un/v.base;Xq=v.pX/100*Un*Un/v.base;Zq=Math.hypot(Rq,Xq)}
+ else{Zq=c*Un*Un/v.Sk;Xq=Zq/Math.sqrt(1+v.rx*v.rx);Rq=v.rx*Xq}
  const ZT=v.uk/100*Zb,RT=v.ur/100*Zb,XT=Math.sqrt(Math.max(ZT*ZT-RT*RT,0));
  const xT=XT/Zb,KT=v.kt?0.95*c/(1+0.6*xT):1;
  const R=Rq+KT*RT,X=Xq+KT*XT,Z=Math.hypot(R,X);
@@ -206,7 +216,8 @@ function calcShort(){
  if(!sBase)sBase=F;const mx=Math.max(sBase*2,F*1.1);
  $("sBar").style.width=Math.min(F/mx*100,100)+"%";$("sMid").textContent=fx(mx/2,0)+" N";$("sMax").textContent=fx(mx,0)+" N";
  steps("sSteps",[
-  ["계통 임피던스 (2차 환산)",`Zq = c·Un²/Sk″ = ${c}×${Un}²/${v.Sk} = ${fx(Zq*1000,3)} mΩ  →  Rq = ${fx(Rq*1000,3)}, Xq = ${fx(Xq*1000,3)} mΩ`],
+  kep?["한전 전원측 임피던스 (2차 환산)",`Rq = %R/100·Un²/Sb = ${v.pR}/100×${Un}²/${v.base} = ${fx(Rq*1000,3)} mΩ,  Xq = ${v.pX}/100×${Un}²/${v.base} = ${fx(Xq*1000,3)} mΩ  → 단락용량 Ps = (100/%Z)·Sb = 100/${fx(Math.hypot(v.pR,v.pX),2)}×${v.base} ≈ ${fx(v.base*100/Math.hypot(v.pR,v.pX),0)} MVA`]
+     :["계통 임피던스 (2차 환산)",`Zq = c·Un²/Sk″ = ${c}×${Un}²/${v.Sk} = ${fx(Zq*1000,3)} mΩ  →  Rq = ${fx(Rq*1000,3)}, Xq = ${fx(Xq*1000,3)} mΩ`],
   ["변압기 임피던스",`ZT = %Z·Un²/Sn = ${v.uk}%×${Un}²/${v.Sn} = ${fx(ZT*1000,3)} mΩ  →  RT = ${fx(RT*1000,3)}, XT = ${fx(XT*1000,3)} mΩ`],
   ["변압기 보정계수",v.kt?`KT = 0.95·c/(1+0.6·xT) = 0.95×${c}/(1+0.6×${fx(xT,4)}) = ${fx(KT,4)}`:"KT 미적용 (=1)"],
   ["합성 임피던스",`R = ${fx(R*1000,3)} mΩ,  X = ${fx(X*1000,3)} mΩ,  Z = ${fx(Z*1000,3)} mΩ`],
